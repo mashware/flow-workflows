@@ -5,6 +5,20 @@ plugin and is what `/flow:news` reads to show you what changed since your previo
 
 The canonical, richest notes live in the [GitHub Releases](https://github.com/mashware/flow-workflows/releases).
 
+## v0.121.0 — The console has one name: ticket, title and the plan's MR  ·  2026-11-30
+
+**In short**
+- **One shape for every console.** Ivy names each console `<ticket> <title>`, plus `#<n>` when the work is a plan of
+  several MRs/PRs and the session is on the n-th — `MT-111 My title #3`. Before, the same terminal showed
+  `MT-16768`, `MT-16770 Allow AI apps…` or Claude Code's own phrase (`Reanudar trabajo MT-16746`) depending on how the
+  session had started.
+- **A session on the main checkout is named too.** When the code lives in a worktree and the session stays on the main
+  checkout, the branch there is the default one and the work was never found: a `resume` kept Claude Code's phrase, and
+  a `start` stayed on the bare ticket for good. Now the identifier the command was given finds the work, and the session
+  remembers it on its following prompts.
+- **Still one prompt behind after `start`.** Claude Code only lets a hook rename the session when you send a message, so
+  the console reads `MT-16768` until your next one, then the full name.
+
 ## v0.120.0 — The panel opens with `start`, and the console is named by the command that starts the work  ·  2026-11-25
 
 **In short**

@@ -80,7 +80,7 @@ It does ship five hooks (`hooks/`), all generic: a guard that refuses a `git pus
 (what `/flow:news` then explains); and a second session-start hook that, when the branch you
 opened on has a work behind it, prints its phase and what the last session was doing; and, after each tool call, one that
 re-renders the live panel (`flow-workflows panel`) when the work's plan, record or panel input is
-newer than the panel; and, on each prompt, one that sets the session title to the work's `<ticket> <title>` (so a terminal that follows it, such as Ivy, names the console after the task) unless you named the session yourself. All five
+newer than the panel; and, on each prompt, one that sets the session title to the work's `<ticket> <title>`, plus `#<n>` when it is the n-th MR/PR of a plan (so a terminal that follows it, such as Ivy, names the console after the task) unless you named the session yourself. All five
 are silent when they have nothing to say — including in a repo that does not use flow.
 
 ## Other harnesses
