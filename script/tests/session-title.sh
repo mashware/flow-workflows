@@ -4,7 +4,8 @@
 # Cases: not a repo · no work on the branch · the title a work gets (issue number, tracker
 # key, slug-only) · a person's own title left alone · the title flow set following a task
 # switch · quotes and long titles still valid JSON and under Ivy's limit · a prompt that
-# imitates the event's own keys.
+# imitates the event's own keys · a session on the main checkout driving a worktree · the
+# MR/PR number of a plan.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$HERE/../../plugins/flow/hooks/session-title.sh"
@@ -151,5 +152,41 @@ r=$(newrepo edge e-1)
 meta "$r" e-1 15 e e-1 "$(printf 'a%.0s' $(seq 1 110))é and more text after"
 got=$(titleof "$(run "$r" s19)")
 want "a cut near a multibyte character leaves no half character" "$([ "$got" != NOT-JSON ] && [ "${got%…}" != "$got" ] && echo ok)" "ok"
+
+# --- a session on the main checkout while the work lives in a worktree ------------------------
+r=$(newrepo main master)
+mkdir -p "$r/.claude/work/MT-16746-zones"
+printf '{\n  "ticket": "MT-16746",\n  "slug": "zones",\n  "title": "Zones say how they combine",\n  "branch": "MT-16746-zones",\n  "worktree": "/elsewhere/MT-16746-zones"\n}\n' > "$r/.claude/work/MT-16746-zones/meta.json"
+want "a resume from the main checkout finds the work by its identifier" "$(titleof "$(run "$r" m1 "" "/flow:work:resume MT-16746")")" "MT-16746 Zones say how they combine"
+want "the same session keeps the work on its next prompt" "$(titleof "$(run "$r" m1 "" "vamos, sigue")")" "MT-16746 Zones say how they combine"
+want "another session on the main checkout is not named" "$(run "$r" m2 "" "vamos, sigue")" ""
+mkdir -p "$r/.claude/work/MT-16768-copy"
+want "a start on the main checkout names the console after its identifier" "$(titleof "$(run "$r" m3 "" "/flow:feat:start MT-16768")")" "MT-16768"
+printf '{\n  "ticket": "MT-16768",\n  "slug": "copy",\n  "title": "Copy the test databases",\n  "branch": "MT-16768-copy",\n  "worktree": "/elsewhere/MT-16768-copy"\n}\n' > "$r/.claude/work/MT-16768-copy/meta.json"
+want "and its next prompt completes it, still from the main checkout" "$(titleof "$(run "$r" m3 "MT-16768" "ya está")")" "MT-16768 Copy the test databases"
+want "a resume of a work that does not exist names nothing" "$(run "$r" m4 "" "/flow:work:resume #0258")" ""
+meta "$r" 258-x 258 x 258-x "Issue work"
+want "a hash or leading zeros in the identifier find the work" "$(titleof "$(run "$r" m4 "" "/flow:work:resume #0258")")" "#258 Issue work"
+
+# --- the MR/PR of a plan -------------------------------------------------------------------------
+train() { # <repo> <work> <branch>
+  mkdir -p "$1/.claude/work/$2"
+  printf '{\n  "ticket": "MT-111",\n  "slug": "t",\n  "title": "My title",\n  "branch": "%s",\n  "mrs": [\n    {\n      "n": 1,\n      "status": "merged"\n    },\n    {\n      "n": 2,\n      "status": "in_progress",\n      "branch": "MT-111-2"\n    },\n    {\n      "n": 3,\n      "status": "in_progress",\n      "branch": "MT-111-3"\n    }\n  ]\n}\n' "$3" > "$1/.claude/work/$2/meta.json"
+}
+r=$(newrepo train MT-111-3)
+train "$r" MT-111 MT-111-3
+want "the MR whose branch is checked out" "$(titleof "$(run "$r" t1)")" "MT-111 My title #3"
+r=$(newrepo train2 master)
+train "$r" MT-111 MT-111-3
+want "from the main checkout, the first MR in progress" "$(titleof "$(run "$r" t2 "" "/flow:work:resume MT-111")")" "MT-111 My title #2"
+r=$(newrepo single s-1)
+mkdir -p "$r/.claude/work/s-1"
+printf '{\n  "ticket": "MT-5",\n  "slug": "s",\n  "title": "One MR",\n  "branch": "s-1",\n  "mrs": [\n    {\n      "n": 1,\n      "status": "in_progress"\n    }\n  ]\n}\n' > "$r/.claude/work/s-1/meta.json"
+want "a plan of one MR adds no number" "$(titleof "$(run "$r" t3)")" "MT-5 One MR"
+r=$(newrepo longtrain MT-111-3)
+train "$r" MT-111 MT-111-3
+sed -i "s/My title/$(printf 'y%.0s' $(seq 1 130))/" "$r/.claude/work/MT-111/meta.json"
+got=$(titleof "$(run "$r" t4)")
+want "a long title is cut before the MR number, which stays" "$([ "${#got}" -le 128 ] && [ "${got% #3}" != "$got" ] && echo ok)" "ok"
 
 if [ "$fails" -eq 0 ]; then echo "all ok"; else echo "$fails failed"; exit 1; fi
